@@ -1,7 +1,7 @@
 ---
 layout: post
 title: "Building a Chess Trainer From My Own Mistakes"
-date: 2026-11-29 09:00:00 +0000
+date: 2026-11-29 00:00:00 +0000
 description: >-
   A small Python app that pulls my Chess.com games, runs Stockfish over them,
   and turns the moves I got wrong into spaced-repetition drills on a board in
