@@ -1,0 +1,222 @@
+---
+layout: post
+title: "Building a Chess Trainer From My Own Mistakes"
+date: 2026-11-29 09:00:00 +0000
+description: >-
+  A small Python app that pulls my Chess.com games, runs Stockfish over them,
+  and turns the moves I got wrong into spaced-repetition drills on a board in
+  the browser.
+categories: [personal]
+tags: [chess, python, stockfish, side-project]
+---
+
+## TL;DR
+
+I play a lot of rapid on Chess.com and kept losing in the same ways. So I built
+a trainer that learns from my own games instead of someone else's puzzle set:
+
+- **Fetch** my games from Chess.com's public archive (no account or API key).
+- **Analyse** them with Stockfish and flag every move that lost 80 centipawns or
+  more.
+- **Drill** those positions on a spaced-repetition schedule, so the ones I keep
+  getting wrong come back sooner.
+- **Review** any game with arrows, an eval graph and a plain-English reason for
+  each mistake.
+- **Weak areas** to show which openings, game stages and kinds of mistakes are
+  costing me the most.
+
+It's about 1,500 lines of Python plus a few static pages. Everything runs
+locally and works offline once installed.
+
+![The Weak areas page: worst openings, mistakes by stage and type](/assets/images/ChessTrainer/weak.png){: loading="lazy"}
+
+## Why I bothered
+
+Puzzle trainers are good, but the positions are random. My problem wasn't
+random: I was playing the same openings and going wrong in the same places. The
+Caro-Kann as Black was the obvious one. I'd play it, drift out of book around
+move six, and lose a piece by move ten.
+
+What I wanted was simple: show me the positions *I* actually reached, ask me to
+find the move I should have played, and keep asking until I stop getting it
+wrong.
+
+## Drills
+
+Every mistake becomes a card. The card shows the position, the moves that led
+to it and the opening it came from. You play the move on the board. Any engine
+move within 30 centipawns of the best counts as right, so you're not punished
+for picking the second-best of two equal moves.
+
+![A drill: find the best move, with hint and answer buttons](/assets/images/ChessTrainer/drills.png){: loading="lazy"}
+
+Cards are scheduled with SM-2, the same algorithm Anki started with. Get it
+right and it comes back in a day, then three, then longer gaps. Get it wrong and
+it comes back the same day. If I make the same mistake again in a new game, the
+card becomes due straight away.
+
+There's an opening filter too, so I can type "Caro" and drill only that.
+
+## Reviewing a game
+
+The review page steps through a game move by move. The eval bar and the graph
+show who was better, and the dots on the graph mark my mistakes. At each one it
+draws my move in red and the engine's move in green, and explains the
+difference.
+
+![Reviewing a game: my move in red, the better move in green, and why](/assets/images/ChessTrainer/review.png){: loading="lazy"}
+
+Here I grabbed a pawn with 8...Qxb2. The trainer points out that 8...Qa5+ was
+about 3.5 pawns better, because it gives check and attacks two pieces at once.
+After my move, White just plays Rb1 and my queen is the one in trouble.
+
+Move verdicts aren't based on raw centipawns. Each evaluation is converted to a
+win probability with Lichess's logistic curve,
+`1 / (1 + e^(-0.00368208 × cp))`, and the verdict comes from how much the move
+cut it: a drop of 10% or more is an inaccuracy, 20% a mistake, 30% a blunder.
+That way, dropping 0.7 pawns at +8.5 is ignored, but the same drop at 0.0 is
+flagged.
+
+The labels ("missed fork", "left a piece hanging", "missed capture") are plain
+rules over the engine's output, not a second engine. For example, "left a piece
+hanging" means the opponent's best reply captures a minor piece or better, and
+"missed fork" means the best move attacked two or more pieces worth 3+ (or the
+king). They're crude, but right often enough to be useful.
+
+From any position in a review you can add it to drills, save a move to your
+repertoire, explore the position, or play on against Stockfish.
+
+### Explore from here
+
+Explore turns the review board into an analysis board at that position. You can
+move pieces for either side, and the panel shows Stockfish's top three moves
+with their evaluation and the first six moves of each line. Click a line to play
+it, or drag any move to see what the engine thinks of it.
+
+![Exploring the position before 8...Qxb2: Qa5+ at +0.8 against Qd6 at +2.5](/assets/images/ChessTrainer/explore.png){: loading="lazy"}
+
+This is where 8...Qxb2 stops being an abstract "mistake". Qa5+ keeps it at +0.8
+for White. The next-best moves, Qd6 and Qd8, are already +2.5 and +2.9.
+Positions you explore here are cached, so going back to them later is instant.
+
+### Play on vs Stockfish
+
+Play on takes the position and lets you finish the game against Stockfish
+instead. You get one side and the engine answers every move. I use it to check
+I understand *why* the better move was better, by playing it and seeing whether
+I can keep the advantage.
+
+![Playing on with 8...Qa5+ instead; Stockfish answers 9.Nc3](/assets/images/ChessTrainer/playon.png){: loading="lazy"}
+
+Here I played the move I should have, 8...Qa5+, and Stockfish blocked with
+9.Nc3.
+
+## Analysis board
+
+There's also a standalone analysis board for positions that aren't from one of
+my games. It works the same way as Explore: top three lines, arrows on the
+board for each, an eval bar, and the opening name once the position is in the
+opening book. Nothing on this board is saved to the database.
+
+![The analysis board after the Caro-Kann Classical: Ng3, Qf3 and Nc3 with their lines](/assets/images/ChessTrainer/analysis.png){: loading="lazy"}
+
+The opening names come from the
+[lichess-org/chess-openings](https://github.com/lichess-org/chess-openings)
+dataset, bundled with the app, so it knows this is the Caro-Kann Classical
+without asking anything online.
+
+## Weak areas
+
+This is the page that changed how I practise. It ranks openings by *points lost
+compared with scoring 50%*, so an opening I play often and do badly in ranks
+above one I played once and lost.
+
+It told me three things straight away:
+
+1. The Caro-Kann as Black was my worst opening: 34% from 16 games.
+2. I make more mistakes in the middlegame than in the opening.
+3. My most common slip by far is leaving a piece hanging.
+
+None of that was a surprise once I saw it, but I hadn't put numbers on it
+before. It also tracks time trouble (am I worse with under 30 seconds?), repeated
+mistakes, and the moves I've marked as my repertoire.
+
+## Opening reps
+
+For openings I don't know yet, there's a reps page with the main line of nine
+popular openings, ten moves deep. Each rep starts from move one: you play what
+you've learned so far, then one new move is explained. A hint button helps when
+you forget.
+
+![Opening reps: nine openings to learn, white and black](/assets/images/ChessTrainer/reps.png){: loading="lazy"}
+
+## How it works
+
+| Step | What happens |
+|---|---|
+| **Fetch** | Reads the monthly archives from `api.chess.com/pub/player/<user>/games/archives` and saves each game, my colour, the result and the opening to SQLite. Only new games are downloaded. |
+| **Analyse** | Replays the opening of each game with [python-chess](https://python-chess.readthedocs.io/) and asks Stockfish for the top three moves in every position where it's my turn. Evaluations are cached per position, so openings I play often get quicker. Positions where I was already losing by 2.5 pawns are skipped as noise. |
+| **Report** | Groups games by opening family and colour, ranks them by points lost, and lists positions where I've made the same mistake more than once. |
+| **Serve** | A small FastAPI app serves the pages and a JSON API. The board is [chessboard.js](https://chessboardjs.com) with [chess.js](https://github.com/jhlywa/chess.js) for move rules, bundled so it works offline. |
+
+Starting it is a double-click on a batch file. It opens the browser and fetches
+and analyses any new games in the background, so the drills are always up to
+date.
+
+### Engine settings
+
+Everything runs through one small wrapper around
+`chess.engine.SimpleEngine` with Stockfish on 2 threads and a 128 MB hash. The
+depth depends on the job:
+
+| Where | Depth | Lines (MultiPV) | Notes |
+|---|---|---|---|
+| Opening analysis (drill cards) | 14 | 3 | First 24 plies (12 moves) of each game. Configurable with `--depth` and `--plies`. |
+| Full game review | 12 | 1 | Every move of every game, for the eval graph, verdicts and labels. |
+| Explore and analysis board | 14 | 3 | Up to 5 lines on request. |
+| Play on vs Stockfish | 12 | 1 | The engine's reply to each of your moves. |
+
+The API caps depth at 18 so a stray request can't tie the engine up.
+
+Depth 12 to 14 isn't strong by engine standards, but it's plenty for club-level
+mistakes. If I'm dropping a knight, depth 12 sees it. It also keeps analysis
+quick enough to run in the background every time the app starts.
+
+The other numbers that matter:
+
+- **Mistake threshold for drills: 80 centipawns.** The loss is the best move's
+  score minus the played move's score, with both clamped to ±1000 so a missed
+  mate doesn't skew the stats.
+- **Accept margin: 30 centipawns.** Any of the top three moves within 30 cp of
+  the best is accepted in a drill.
+- **Lost-position cutoff: 250 centipawns.** If I was already down 2.5 pawns, the
+  move isn't turned into a drill.
+- **Book moves.** A move that's in the opening book is only flagged if it
+  loses 100 cp or more, so I'm not drilled out of mainline theory because the engine
+  slightly prefers something else at depth 14.
+
+### Caching
+
+Evaluations are stored in SQLite keyed by the position's EPD (the FEN without
+the move counters), along with the depth they were searched at. A lookup only
+counts as a hit if the cached depth is at least the depth asked for and it has
+enough lines. Because the same openings come up again and again, most of the
+first ten moves of a new game are cache hits. The database currently holds about
+8,700 cached positions from 109 games.
+
+### Scheduling
+
+The drills use plain SM-2. Grade 3 to 5 is a pass. The first pass comes back in
+1 day, the second in 3, then the interval is multiplied by the card's ease
+factor, which starts at 2.5 and can't drop below 1.3. A fail resets the card and
+it comes back the same day. Making the same mistake again in a new game makes
+the card due straight away.
+
+## What's next
+
+- Drill whole lines rather than single positions.
+- Swap SM-2 for FSRS, which schedules reviews better.
+- Weight mistakes by time control, since a blitz blunder means less than a rapid
+  one.
+
+Mostly, though, I need to stop hanging pieces.

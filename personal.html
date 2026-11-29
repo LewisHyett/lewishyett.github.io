@@ -1,0 +1,26 @@
+---
+layout: default
+title: Personal
+permalink: /personal/
+---
+
+<h1 class="page-heading">Personal</h1>
+<p>Side projects and things that aren't Business Central.</p>
+
+{%- assign personal_posts = site.categories.personal -%}
+{%- if personal_posts -%}
+<ul class="post-cards">
+  {%- for post in personal_posts -%}
+    {%- assign words = post.content | number_of_words -%}
+    <li class="post-card">
+      <a class="post-card__link" href="{{ post.url | relative_url }}">
+        <span class="meta">{{ post.date | date: site.minima.date_format }} · {{ words | divided_by: 230 | at_least: 1 }} min</span>
+        <span class="post-card__title">{{ post.title | escape }}</span>
+        <span class="post-card__excerpt">{{ post.description | default: post.excerpt | strip_html | truncatewords: 40 }}</span>
+      </a>
+    </li>
+  {%- endfor -%}
+</ul>
+{%- else -%}
+<p>Nothing here yet.</p>
+{%- endif -%}

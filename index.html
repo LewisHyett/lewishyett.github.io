@@ -2,7 +2,9 @@
 layout: default
 title: Home
 ---
-{%- assign latest = site.posts.first -%}
+{%- comment -%} Personal posts live on /personal/, not on the home page {%- endcomment -%}
+{%- assign work_posts = site.posts | where_exp: "p", "p.categories.first != 'personal'" -%}
+{%- assign latest = work_posts.first -%}
 {%- if latest -%}
 {%- assign cat = latest.categories | first -%}
 {%- assign words = latest.content | number_of_words -%}
@@ -20,10 +22,10 @@ title: Home
 </section>
 {%- endif -%}
 
-{%- if site.posts.size > 1 -%}
+{%- if work_posts.size > 1 -%}
 <h2 class="section-title">Earlier notes</h2>
 <ul class="post-cards">
-  {%- for post in site.posts offset:1 limit:6 -%}
+  {%- for post in work_posts offset:1 limit:6 -%}
     {%- assign cat = post.categories | first -%}
     {%- assign words = post.content | number_of_words -%}
     <li class="post-card">
