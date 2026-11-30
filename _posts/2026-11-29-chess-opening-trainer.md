@@ -2,13 +2,18 @@
 layout: post
 title: "Building a Chess Trainer From My Own Mistakes"
 date: 2026-11-29 00:00:00 +0000
+last_modified_at: 2026-11-30 00:00:00 +0000
 description: >-
   A small Python app that pulls my Chess.com games, runs Stockfish over them,
-  and turns the moves I got wrong into spaced-repetition drills on a board in
-  the browser.
+  and turns the moves I got wrong into spaced-repetition drills. Now a
+  download for Windows and Mac.
 categories: [personal]
 tags: [chess, python, stockfish, side-project]
 ---
+
+> **Update, 30 November 2026:** the trainer is now a desktop app you can
+> download for Windows or Mac, with Stockfish included. Drills and opening
+> reps got a lot smarter too. See [What's new](#whats-new).
 
 ## TL;DR
 
@@ -25,8 +30,9 @@ a trainer that learns from my own games instead of someone else's puzzle set:
 - **Weak areas** to show which openings, game stages and kinds of mistakes are
   costing me the most.
 
-It's about 1,500 lines of Python plus a few static pages. Everything runs
-locally and works offline once installed.
+It's about 2,000 lines of Python plus a few static pages. Everything runs
+locally and works offline once installed. The code is on GitHub at
+[LewisHyett/Chess-Trainer](https://github.com/LewisHyett/Chess-Trainer).
 
 ![The Weak areas page: worst openings, mistakes by stage and type](/assets/images/ChessTrainer/weak.png){: loading="lazy"}
 
@@ -57,6 +63,11 @@ card becomes due straight away.
 
 There's an opening filter too, so I can type "Caro" and drill only that.
 
+The drills page now has a daily goal of 20 cards. A right answer flashes green
+with a sound and moves straight on to the next card. A wrong one flashes red
+and draws a green arrow for the move I should have played. Cards I don't want
+any more can be removed with one button.
+
 ## Reviewing a game
 
 The review page steps through a game move by move. The eval bar and the graph
@@ -84,7 +95,9 @@ hanging" means the opponent's best reply captures a minor piece or better, and
 king). They're crude, but right often enough to be useful.
 
 From any position in a review you can add it to drills, save a move to your
-repertoire, explore the position, or play on against Stockfish.
+repertoire, explore the position, or play on against Stockfish. Press **M** to
+jump to the next mistake; it skips book moves, so it lands on the moves that
+matter.
 
 ### Explore from here
 
@@ -145,10 +158,25 @@ mistakes, and the moves I've marked as my repertoire.
 
 For openings I don't know yet, there's a reps page with the main line of nine
 popular openings, ten moves deep. Each rep starts from move one: you play what
-you've learned so far, then one new move is explained. A hint button helps when
-you forget.
+you've learned so far, then one new move is explained. The hint highlights the
+piece to move rather than giving the move away.
 
 ![Opening reps: nine openings to learn, white and black](/assets/images/ChessTrainer/reps.png){: loading="lazy"}
+
+Learning a line once isn't enough, so reps now have their own schedule:
+
+- **Review:** a learned line comes back after 1, 3, 7, 21 and 60 days. A slip
+  resets it to tomorrow. Due lines are listed first and linked from Drills.
+- **Your games:** shows where my own games left the line, with a drill for
+  that move.
+- **Sidelines:** the opponent leaves the main line, using moves from my games
+  and the opening book, and Stockfish judges my answer.
+- **Your repertoire:** any move I star in a game review becomes a line I can
+  rep.
+- **Weak spots:** moves I miss turn red, and "Practise your weakest move" runs
+  just that part of the line.
+- **After the line:** a short plan for the middlegame and a button to play on
+  against Stockfish.
 
 ## How it works
 
@@ -159,9 +187,10 @@ you forget.
 | **Report** | Groups games by opening family and colour, ranks them by points lost, and lists positions where I've made the same mistake more than once. |
 | **Serve** | A small FastAPI app serves the pages and a JSON API. The board is [chessboard.js](https://chessboardjs.com) with [chess.js](https://github.com/jhlywa/chess.js) for move rules, bundled so it works offline. |
 
-Starting it is a double-click on a batch file. It opens the browser and fetches
-and analyses any new games in the background, so the drills are always up to
-date.
+Starting it is a double-click. It fetches and analyses any new games in the
+background, so the drills are always up to date. Opening names from Chess.com
+are tidied ("Caro-Kann" rather than a long slug) and grouped by family, so the
+Weak areas page doesn't split one opening into five rows.
 
 ### Engine settings
 
@@ -211,6 +240,53 @@ The drills use plain SM-2. Grade 3 to 5 is a pass. The first pass comes back in
 factor, which starts at 2.5 and can't drop below 1.3. A fail resets the card and
 it comes back the same day. Making the same mistake again in a new game makes
 the card due straight away.
+
+## What's new
+
+Since I first wrote this, the trainer has gone from "run a batch file" to an
+app anyone can download.
+
+### Download it
+
+Get the latest version from the
+[Releases page](https://github.com/LewisHyett/Chess-Trainer/releases/latest).
+Stockfish is included, so there's nothing else to install.
+
+- **Windows 10 or 11:** download `ChessTrainer-Windows.exe` and double-click
+  it. The app isn't code-signed, so Windows may say "Windows protected your PC".
+  Click **More info**, then **Run anyway**.
+- **Mac with Apple Silicon:** download `ChessTrainer-macOS.zip`, unzip it and
+  drag **Chess Trainer** to Applications. The first time, macOS blocks it: go to
+  **System Settings → Privacy & Security** and click **Open Anyway**.
+
+Then enter your Chess.com username on the Drills page.
+
+### Desktop app
+
+The trainer now opens in its own window instead of a browser tab, using
+[pywebview](https://github.com/r0x0r/pywebview). It's a single file built with
+PyInstaller. Only one copy runs at a time, it remembers its window size, and
+Stockfish starts without flashing a console window.
+
+Games and progress live in `%LOCALAPPDATA%\ChessTrainer` on Windows and
+`~/Library/Application Support/ChessTrainer` on a Mac, so updating the app
+keeps them. Reps progress and the theme and sound settings are stored in the
+same database.
+
+### Releases on every push
+
+A GitHub Actions workflow builds both downloads whenever I push a code change
+to `main`. It downloads Stockfish 19, checks its checksum, bundles it with its
+GPL licence, and publishes a release numbered `v1.0.N`. Pushes that only change
+docs are skipped.
+
+### Smaller things
+
+- Every page has a theme toggle, a sound toggle and a keyboard shortcuts panel.
+- A banner says so if Stockfish can't be found, instead of failing quietly.
+- Weak areas has one button per tip, a "No clear tactic" label for mistakes
+  that don't fit a pattern, and hides the drilling chart until there are three
+  days of data.
 
 ## What's next
 
