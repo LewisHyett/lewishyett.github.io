@@ -106,10 +106,10 @@ move pieces for either side, and the panel shows Stockfish's top three moves
 with their evaluation and the first six moves of each line. Click a line to play
 it, or drag any move to see what the engine thinks of it.
 
-![Exploring the position before 8...Qxb2: Qa5+ at +0.8 against Qd6 at +2.5](/assets/images/ChessTrainer/explore.png){: loading="lazy"}
+![Exploring the position before 8...Qxb2: Qa5+ at +0.8 against Qd6 at +2.2](/assets/images/ChessTrainer/explore.png){: loading="lazy"}
 
 This is where 8...Qxb2 stops being an abstract "mistake". Qa5+ keeps it at +0.8
-for White. The next-best moves, Qd6 and Qd8, are already +2.5 and +2.9.
+for White. The next-best moves, Qd6 and Qd8, are already +2.2 and +2.7.
 Positions you explore here are cached, so going back to them later is instant.
 
 ### Play on vs Stockfish
@@ -126,12 +126,12 @@ Here I played the move I should have, 8...Qa5+, and Stockfish blocked with
 
 ## Analysis board
 
-There's also a standalone analysis board for positions that aren't from one of
-my games. It works the same way as Explore: top three lines, arrows on the
+There's also a standalone analysis board, opened from a button on the Review
+page, for positions that aren't from one of my games. It works the same way as Explore: top three lines, arrows on the
 board for each, an eval bar, and the opening name once the position is in the
 opening book. Nothing on this board is saved to the database.
 
-![The analysis board after the Caro-Kann Classical: Ng3, Qf3 and Nc3 with their lines](/assets/images/ChessTrainer/analysis.png){: loading="lazy"}
+![The analysis board after the Caro-Kann Classical: Nc5, Ng3 and Qf3 with their lines](/assets/images/ChessTrainer/analysis.png){: loading="lazy"}
 
 The opening names come from the
 [lichess-org/chess-openings](https://github.com/lichess-org/chess-openings)
@@ -161,7 +161,7 @@ popular openings, ten moves deep. Each rep starts from move one: you play what
 you've learned so far, then one new move is explained. The hint highlights the
 piece to move rather than giving the move away.
 
-![Opening reps: nine openings to learn, white and black](/assets/images/ChessTrainer/reps.png){: loading="lazy"}
+![Opening reps: the first move of the Caro-Kann Classical as Black, and how my games have gone in it](/assets/images/ChessTrainer/reps.png){: loading="lazy"}
 
 Learning a line once isn't enough, so reps now have their own schedule:
 
