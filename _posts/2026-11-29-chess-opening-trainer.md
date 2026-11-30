@@ -11,9 +11,10 @@ categories: [personal]
 tags: [chess, python, stockfish, side-project]
 ---
 
-> **Update, 30 November 2026:** the trainer is now a desktop app you can
-> download for Windows or Mac, with Stockfish included. Drills and opening
-> reps got a lot smarter too. See [What's new](#whats-new).
+> **Update, 30 November 2026:** the trainer now opens on a Today dashboard,
+> has an opening tree built from my games, and can update itself on Windows.
+> It's also a desktop download for Windows and Mac, with Stockfish included.
+> See [What's new](#whats-new).
 
 ## TL;DR
 
@@ -29,9 +30,11 @@ a trainer that learns from my own games instead of someone else's puzzle set:
   each mistake.
 - **Weak areas** to show which openings, game stages and kinds of mistakes are
   costing me the most.
+- **Opening tree** to follow the moves from my games and see how I scored in
+  each branch.
 
-It's about 2,000 lines of Python plus a few static pages. Everything runs
-locally and works offline once installed. The code is on GitHub at
+It's a Python app with a few static pages. Training and analysis run locally;
+downloading games and updates needs an internet connection. The code is on GitHub at
 [LewisHyett/Chess-Trainer](https://github.com/LewisHyett/Chess-Trainer).
 
 ![The Weak areas page: worst openings, mistakes by stage and type](/assets/images/ChessTrainer/weak.png){: loading="lazy"}
@@ -46,6 +49,20 @@ move six, and lose a piece by move ten.
 What I wanted was simple: show me the positions *I* actually reached, ask me to
 find the move I should have played, and keep asking until I stop getting it
 wrong.
+
+## Today
+
+The app now opens on a dashboard instead of dropping me straight into a drill.
+It shows progress towards the 20-card daily goal, my streak, the next positions
+due and any opening lines due for review. There are also links to my latest
+game and the opening costing me the most points, provided I've played it at
+least five times.
+
+![Today dashboard with drill progress, upcoming cards, opening reps, biggest leak and latest game](/assets/images/ChessTrainer/today.png){: loading="lazy"}
+
+The biggest leak links to both drills and the opening tree. It takes one click
+to go from "the Caro-Kann is costing me points" to the positions or branches
+where I can start working on it.
 
 ## Drills
 
@@ -64,9 +81,10 @@ card becomes due straight away.
 There's an opening filter too, so I can type "Caro" and drill only that.
 
 The drills page now has a daily goal of 20 cards. A right answer flashes green
-with a sound and moves straight on to the next card. A wrong one flashes red
-and draws a green arrow for the move I should have played. Cards I don't want
-any more can be removed with one button.
+with a sound and moves on to the next card after a short pause. A wrong one
+flashes red. After either answer, the trainer shows the best move in green and,
+when applicable, my original game move in red, with how much worse it was.
+Cards I don't want any more can be removed with one button.
 
 ## Reviewing a game
 
@@ -154,6 +172,23 @@ None of that was a surprise once I saw it, but I hadn't put numbers on it
 before. It also tracks time trouble (am I worse with under 30 seconds?), repeated
 mistakes, and the moves I've marked as my repertoire.
 
+## Opening tree
+
+Weak areas tells me *which* opening is hurting; the opening tree shows me
+where my games go from there. I choose whether I'm playing White or Black and
+click through the moves played in my own games. Each branch shows its game
+count, win/draw/loss bar and my score, with a draw counting as half a point.
+
+![Opening tree after 1.e4 c6, showing the Caro-Kann replies and results from my games](/assets/images/ChessTrainer/tree.png){: loading="lazy"}
+
+After 1.e4 c6, I've scored 63% in four games where White played 2.d4, but lost
+all three where White played 2.Nf3. That's a small sample, not a verdict on
+either move, but it's a useful place to look. Scores turn red below 40% and
+green at 60% or above once a branch has at least three games.
+
+I can search for an opening I've played by name, jump to it, and open the
+position on the analysis board to see what Stockfish recommends.
+
 ## Opening reps
 
 For openings I don't know yet, there's a reps page with the main line of nine
@@ -191,6 +226,11 @@ Starting it is a double-click. It fetches and analyses any new games in the
 background, so the drills are always up to date. Opening names from Chess.com
 are tidied ("Caro-Kann" rather than a long slug) and grouped by family, so the
 Weak areas page doesn't split one opening into five rows.
+
+On a first download the app uses my newest 600 games by default; later syncs
+fetch new games. Analysis is also limited to the newest 600. I can change that
+under **Your games** on the Drills page, or set it to `0` for all games. The
+limit keeps the first run manageable without deleting games already saved.
 
 ### Engine settings
 
@@ -244,7 +284,9 @@ the card due straight away.
 ## What's new
 
 Since I first wrote this, the trainer has gone from "run a batch file" to an
-app anyone can download.
+app anyone can download. The latest additions are the
+[Today dashboard](#today), [opening tree](#opening-tree), a game limit and
+automatic Windows updates.
 
 ### Download it
 
@@ -264,14 +306,19 @@ Then enter your Chess.com username on the Drills page.
 ### Desktop app
 
 The trainer now opens in its own window instead of a browser tab, using
-[pywebview](https://github.com/r0x0r/pywebview). It's a single file built with
-PyInstaller. Only one copy runs at a time, it remembers its window size, and
-Stockfish starts without flashing a console window.
+[pywebview](https://github.com/r0x0r/pywebview). The Windows download is a
+single file built with PyInstaller; the Mac download contains an app bundle.
+Only one copy runs at a time, it remembers its window size, and Stockfish
+starts without flashing a console window.
 
 Games and progress live in `%LOCALAPPDATA%\ChessTrainer` on Windows and
 `~/Library/Application Support/ChessTrainer` on a Mac, so updating the app
 keeps them. Reps progress and the theme and sound settings are stored in the
 same database.
+
+On Windows, the app checks for a newer release at startup and downloads it in
+the background. Once the app closes, it swaps in the new executable, ready for
+the next launch. The Mac version still needs to be downloaded from Releases.
 
 ### Releases on every push
 
@@ -284,6 +331,7 @@ docs are skipped.
 
 - Every page has a theme toggle, a sound toggle and a keyboard shortcuts panel.
 - A banner says so if Stockfish can't be found, instead of failing quietly.
+- Drills show the move I actually played in the game as well as the best move.
 - Weak areas has one button per tip, a "No clear tactic" label for mistakes
   that don't fit a pattern, and hides the drilling chart until there are three
   days of data.
