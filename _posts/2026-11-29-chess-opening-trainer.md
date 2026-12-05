@@ -41,13 +41,13 @@ downloading games and updates needs an internet connection. The code is on GitHu
 
 ## Why I bothered
 
-Puzzle trainers are good, but the positions are random. My problem wasn't
-random: I was playing the same openings and going wrong in the same places. The
+Puzzle trainers are good, but the positions are random. My mistakes followed
+a pattern: I was playing the same openings and going wrong in the same places. The
 Caro-Kann as Black was the obvious one. I'd play it, drift out of book around
 move six, and lose a piece by move ten.
 
-What I wanted was simple: show me the positions *I* actually reached, ask me to
-find the move I should have played, and keep asking until I stop getting it
+I wanted a trainer that shows me the positions *I* reached, asks me to
+find the move I should have played, and keeps asking until I stop getting it
 wrong.
 
 ## Today

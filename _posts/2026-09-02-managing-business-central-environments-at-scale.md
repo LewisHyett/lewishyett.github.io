@@ -16,37 +16,35 @@ tags: [business-central, environments, extensions, automation, admin]
 If you look after Business Central for more than a handful of customers, every
 tenant is its own login and every upgrade, app update, or sandbox copy is the
 same short click sequence in a different browser tab. I got tired of that, so I
-built the **Environment Manager** — a single Business Central extension
+built the **Environment Manager**, a single Business Central extension
 that gives me one list of every customer tenant, environment, and installed app;
 bulk operations across many environments at once; scheduled upgrades and
 extension rollouts; and one action log that records what ran, against what, by
-whom, and when. This is a tour of what I built and why it's put together the way
-it is.
+whom, and when. This post walks through the extension and the design behind it.
 
 ![Customer Tenants](/assets/images/EnvironmentManager/customer-tenants.png){: width="1742" height="182"}
 
 ## The problem with one-tenant-at-a-time
 
-Managing environments by hand doesn't fail dramatically — it just quietly stops
-scaling. There's no single view of which customers are near their storage quota
+Managing environments by hand stops scaling. There's no single view of which customers are near their storage quota
 or which environments are a version behind. Routine work multiplies: rolling one
 app update to twelve customers is the same dialog, twelve times, with twelve
-chances to pick the wrong environment. Slow operations — a copy or restore can
-take thirty minutes or more — pull you back to a browser tab you keep flicking
-between instead of getting on with something else. And activity is scattered:
+chances to pick the wrong environment. Slow operations pull you back to a browser tab you keep flicking
+between instead of getting on with something else; a copy or restore can take thirty
+minutes or more. Activity is scattered too:
 the admin centre records what happened, but per environment, per tenant, with no
 single place to see everything that's run across the estate this week.
 
 ## What you can see
 
-Before any of the operations, the extension just gives me a single place to look
-at the estate. That part alone earned its keep.
+Before any of the operations, the extension gives me one place to look at the
+estate, and I use that view every day.
 
 - **Customer tenants.** Every customer with capacity and storage summaries,
 colour-coded so anything near a quota stands out.
 - **Environments.** Every environment across every tenant, with its type,
-current version, and whether an update is waiting. Production environments are
-shown in bold; an upgrade due within a few days shows amber.
+current version, and whether an update is waiting. Production environments
+show in bold; an upgrade due within a few days shows amber.
 - **Apps per environment.** What's installed, and what has a newer version
 available.
 
@@ -56,10 +54,10 @@ available.
 
 ![Environment Apps](/assets/images/EnvironmentManager/EnvironmentApps.png){: width="1799" height="329" loading="lazy"}
 
-The refresh happens on its own. Scheduled background jobs refresh environment
+Scheduled background jobs refresh environment
 details every couple of hours and check storage a few times a day, on top of a
-daily customer sync. New environments simply appear. You can also refresh any
-single tenant or environment on demand when you need the very latest.
+daily customer sync, so new environments appear without me doing anything. You
+can also refresh a single tenant or environment on demand.
 
 ## What you can do: operations
 
@@ -93,8 +91,8 @@ Apps have their own focused actions once you drill into an environment:
 | Uninstall apps            | Removes selected apps, optionally with dependants and app data.                                         |
 | Upgrade from package feed | Rolls selected per-tenant extensions forward to the latest approved package and resolves dependencies.  |
 
-Because the actions start from selected rows, the same choices can be applied to
-many environments or apps in one pass rather than repeated customer by customer.
+Because the actions start from selected rows, you apply the same choices to
+many environments or apps in one pass instead of customer by customer.
 
 ## A worked example: deploying an extension to many customers
 
@@ -104,12 +102,12 @@ Rolling a product out to a set of customers ties the whole thing together.
 an `.app` package or pick products from a configured package feed.
 2. On close, the tool reads the package's dependency graph, pulls any missing
 dependencies from the feed, and builds a **batch** ordered so prerequisites
-install first. Anything it cannot resolve becomes a warning, not a dead stop —
-the rest of the batch still goes ahead.
+install first. It logs anything it cannot resolve as a warning and carries on with the rest of
+the batch.
 3. A background dispatcher runs the batch **one deployment at a time per
 environment**, uploads each package, then polls the Admin Centre until it
 finishes.
-4. Progress is visible on a dedicated **Extension Deployments** page, each row
+4. You follow progress on a dedicated **Extension Deployments** page, each row
 moving `Scheduled → Uploading → Installing → Completed`. A failed row keeps its
 error message and a **Retry** action.
 
@@ -120,12 +118,12 @@ error message and a **Retry** action.
 Each deployment moves through the same lifecycle: `Scheduled` when queued,
 `Uploading` once the dispatcher picks it up, `Installing` once the package
 reaches the environment, and `Completed` when the Admin Centre confirms it.
-Along the way it can be `Cancelled` by an operator, `Skipped` if the version is
-already installed, or `Failed` — in which case a **Retry** action puts it back to
-`Scheduled`.
+Along the way an operator can cancel it (`Cancelled`), the dispatcher skips it
+if the version is already installed (`Skipped`), or it fails (`Failed`). A
+**Retry** action puts a failed row back to `Scheduled`.
 
-Each deployment is also an entry in the same Action Log as everything else, so it
-is audited and retained exactly like a copy or a restore.
+Each deployment also gets an entry in the same Action Log as everything else, so
+the log audits and retains it like a copy or a restore.
 
 ## How it's built
 
@@ -133,16 +131,15 @@ I wanted the tool to live where I already spend my day rather than in a separate
 system, so I built it as a set of pages inside Business Central, backed
 by two things working together:
 
-1. **A local cache** — copies of every customer tenant, environment, installed
+1. **A local cache**: copies of every customer tenant, environment, installed
 app, and storage figure, kept current by background jobs that run on a
 schedule.
-2. **The live Microsoft APIs** — the Partner Centre API and the Business Central
+2. **The live Microsoft APIs**: the Partner Centre API and the Business Central
 Admin Centre API remain the source of truth. The extension never replaces them;
 it orchestrates them and records what happened.
 
-That split ended up being the whole design in one sentence: **read from the cache
-so the UI is fast, act through the APIs so the changes are real, and log
-everything in between.**
+The pages read from the cache so they load fast, act through the APIs so the
+changes happen in the real environments, and write each action to the log.
 
 ```mermaid
 flowchart TB
@@ -176,31 +173,30 @@ flowchart TB
 
 ## The spine: one action log for everything
 
-Every operation — a copy, a restore, an app update, an extension deployment — is
-written to a single **Action Log** as it happens. Newest first, with the status,
+Each operation (a copy, a restore, an app update, an extension deployment) writes
+to a single **Action Log** as it happens. Newest first, with the status,
 the operation type, a plain-language description, what it ran against, who ran it,
 and when.
 
-- 🟡 **In Progress** — the API is working on it
-- 🟢 **Completed** — done
-- 🔴 **Failed** — with the actual error message, plus the request that was sent
+- 🟡 **In Progress**: the API is working on it
+- 🟢 **Completed**: done
+- 🔴 **Failed**: with the error message, plus the request that was sent
 and the response that came back
-- ⏸️ **Pending** — logged but not sent yet
-- 🕓 **Queued** — waiting for another operation on the same environment to finish
+- ⏸️ **Pending**: logged but not sent yet
+- 🕓 **Queued**: waiting for another operation on the same environment to finish
 first
 
-The log is pruned automatically after a set retention period, so it stays useful
+A cleanup job prunes the log after a set retention period, so it stays useful
 without growing forever.
 
 ![Action Log](/assets/images/EnvironmentManager/ActionLog.png){: width="1424" height="253" loading="lazy"}
 
-This is the part I enjoyed building most. The log *is* the state machine. A
-long operation returns an ID; a background poller periodically checks that ID and
-updates the row. And because the Admin Centre API refuses to run two operations
-against the same environment at once, extra requests aren't rejected and lost —
-they sit as **Queued** and are released one by one as each in-flight operation
-finishes. Multi-select stays safe even when every row targets the same
-environment.
+I enjoyed building this part most, because the log doubles as the state
+machine. A long operation returns an ID, and a background poller checks that ID
+once a minute and updates the row. And because the Admin Centre API refuses to run two operations
+against the same environment at once, extra requests sit as **Queued**, and the poller releases them one by one as
+each in-flight operation finishes. You can multi-select rows that all target the
+same environment without one request knocking out another.
 
 ```mermaid
 flowchart TB
@@ -232,7 +228,7 @@ flowchart TB
 
 The extension is only useful if it knows about every customer, so the first job it
 runs is discovery. A scheduled **Sync Customers** job calls the Partner Centre
-API once a day and writes the result into the local Customer Tenant table —
+API once a day and writes the result into the local Customer Tenant table,
 adding tenants that are new, updating ones that have changed. I never type a
 customer in by hand; if they're in Partner Centre, they show up in the extension
 the next morning.
@@ -244,15 +240,15 @@ failing.
 
 Discovery only gets you the *list*, though. Reading a tenant's environments and
 storage needs separate per-tenant credentials against the Admin Centre API, and
-that's the one part still done by hand: for each newly discovered tenant I set
-its authentication — either its own app registration or a shared one reused
+that's the one part I still do by hand: for each newly discovered tenant I set
+its authentication, either its own app registration or a shared one reused
 across several customers. A background **Validate Tenant Access** job then checks
 each tenant and marks it 🟢 Accessible, 🟡 Access Denied, or ⚪ Unknown.
 
 That status matters because the environment and storage refresh jobs **only
 process tenants marked Accessible**. A tenant stuck on Access Denied or Unknown
-is a visible flag on the tenant list telling me its credentials need attention —
-nothing about that customer refreshes until it's fixed.
+is a visible flag on the tenant list telling me its credentials need attention.
+Nothing about that customer refreshes until I fix it.
 
 ![API Access Status](/assets/images/EnvironmentManager/APIAccessStatus.png){: width="294" height="242" loading="lazy"}
 
@@ -262,16 +258,16 @@ Since I'd be the one running bulk operations across real customer tenants, I
 wanted the tool to stop invalid operations before they start rather than after
 they fail.
 
-- Production environments cannot be casually deleted — the check has to be
-deliberately cleared.
-- Restore, copy and recover are only offered on environments that can actually
-accept them.
+- You can't delete a production environment until you clear a protection check
+on it.
+- The tool offers restore, copy and recover on environments that can accept
+them, and hides them elsewhere.
 - *Upgrade app* is hidden when no update exists.
-- Package size limits and invalid scheduling combinations are flagged in the
-dialog, with a clear message, not surfaced as an API error minutes later.
+- The dialog flags package size limits and invalid scheduling combinations with
+a clear message, before the API can return an error minutes later.
 
-If an operation doesn't apply to the selected row, the button is disabled or the
-row is filtered out.
+If an operation doesn't apply to the selected row, the tool disables the button
+or filters the row out.
 
 ## Why build it this way
 
@@ -279,12 +275,12 @@ The payoff for me was direct: the manual estate work became a few clicks with a
 paper trail, and the slow operations now look after themselves while I do
 something else.
 
-The more interesting outcome is that, once I stripped the project back, it turned
-out to be four ideas that fit almost any multi-tenant admin tool on the platform:
+Stripped back, the project comes down to four ideas that fit most multi-tenant
+admin tools on the platform:
 
 - **A local cache kept fresh by scheduled jobs**, so the UI never waits on a
 remote API.
-- **An action log as the operational spine** — one table that is both the audit
+- **An action log as the operational spine**: one table that is both the audit
 trail and the work queue.
 - **A background poller** that turns long-running async operations into a status
 you can watch.
@@ -292,19 +288,18 @@ you can watch.
 own concurrency limits.
 
 None of those are large pieces on their own. Together they turned a chore I had
-been doing by hand for months into an extension I would happily hand to someone on
-their first week — which, for a side project, is about as good an outcome as I
-was hoping for.
+been doing by hand for months into an extension I would hand to someone in their
+first week, which is the outcome I wanted from a side project.
 
 ## Where it could go next
 
 Because the cache already holds a normalised copy of every tenant, environment,
-app version, and storage figure, most of the obvious extensions are just more
-tables next to the ones already there:
+app version, and storage figure, most of the next features are more tables
+next to the ones already there:
 
 - **Licensing.** Pull subscription and per-user licence assignments from the
 Partner Centre alongside the environment data, so you can see entitlement
-against actual usage per customer — seats paid for versus seats active, add-ons
+against usage per customer: seats paid for versus seats active, add-ons
 assigned to the right tenants, renewals coming up.
 - **Reporting and dashboards.** The cache tables are ordinary Business Central
 data, so exposing them as API pages or reading them straight from the database
@@ -315,6 +310,6 @@ operation volumes and failure rates from the action log.
 place to raise a notification when a customer crosses a storage threshold, an
 environment falls two versions behind, or a scheduled upgrade fails.
 
-The extension is the interactive front end; the cache underneath it is really just
-a small data warehouse for your Business Central estate, and that's the part
-with the most room to grow.
+The extension is the interactive front end. The cache underneath works as a
+small data warehouse for your Business Central estate, and I see the most room
+to grow there.

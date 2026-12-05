@@ -34,14 +34,12 @@ It's a proof of concept: about 2,500 lines of AL and JavaScript, no
 dependencies. This post walks through using it, then looks at how a few of the
 parts work.
 
-Here's the end result before we get into how it works:
-
 <!-- TODO screenshot: onboarding card with the task tree and the Plan (Gantt) part -->
 ![An onboarding card with its task tree and Gantt chart](/assets/images/BcOnboarding/onboarding-card.png){: loading="lazy"}
 
 ## Why I bothered
 
-Onboarding a customer onto Business Central isn't hard, but there's a lot of it.
+Onboarding a customer onto Business Central involves a lot of small pieces.
 A typical not-for-profit finance onboarding touches the general ledger, funds
 and grants as dimensions, budgets, payables, receivables (donors and funders),
 cash management, fixed assets, VAT and year end. Each area has something to read
@@ -49,11 +47,11 @@ and something to try in a test company.
 
 Keeping track of that outside BC had the usual problems:
 
-- The spreadsheet was always slightly out of date.
+- The spreadsheet fell out of date within days.
 - "Done" meant different things to different people. Read about it? Tried it?
   Signed it off?
-- Nobody linked to the documentation, so everyone went looking for the same
-  Learn articles.
+- The spreadsheet didn't link to the documentation, so each person went
+  looking for the same Learn articles.
 - Every customer got a fresh copy of the spreadsheet, and any improvement to the
   list never made it back to the master.
 
@@ -191,9 +189,9 @@ and who's stuck. On the chart, bars change colour as tasks move along.
 
 ![The Onboardings list with Progress %](/assets/images/BcOnboarding/onboarding-list.png){: loading="lazy"}
 
-That's it: one place for the checklist, the documentation and the plan. The
-rest of this post covers how a few of the parts work, for anyone building
-something similar.
+The checklist, the documentation and the plan now live in one place. If you're
+building something similar, the sections below cover how a few of the parts
+work.
 
 ## Selecting a module twice without losing anything
 
@@ -312,6 +310,6 @@ along are we?" is a number on a page. That was the whole point.
 
 ---
 
-**Source:** [LewisHyett/BC-Onboarding](https://github.com/LewisHyett/BC-Onboarding)
-— the full extension, with a README covering setup, the standard templates and
+**Source:** [LewisHyett/BC-Onboarding](https://github.com/LewisHyett/BC-Onboarding):
+the full extension, with a README covering setup, the standard templates and
 how to register your own.

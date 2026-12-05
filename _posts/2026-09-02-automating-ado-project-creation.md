@@ -16,7 +16,7 @@ Every new customer needed the same Azure DevOps project setup: a specific
 process template, a fixed area path tree, organisation group rules, repository
 and query permissions, and a full set of blocking branch policies. Doing it by
 hand took about 15 minutes of clicking through settings pages and was easy to
-get subtly wrong. I moved the whole runbook into a PowerShell script driven by the
+get wrong in small ways. I moved the whole runbook into a PowerShell script driven by the
 Azure DevOps REST API and wrapped it in a manual-trigger pipeline. Now creating
 a project is: open the pipeline, type a name, click **Run**, wait about a
 minute. Every project comes out identical.
@@ -30,7 +30,7 @@ needs:
 - A specific **process template** with Git version control
 - A couple of organisation-level **group rules** updated so their members get
   Project Contributors access on the new project automatically
-- A fixed **area path hierarchy** — two top-level streams, each with the same
+- A fixed **area path hierarchy**: two top-level streams, each with the same
   three child nodes
 - A delivery security group granted edit/create/delete on the area root, plus
   create/delete/rename/unlock on all repositories
@@ -38,24 +38,24 @@ needs:
   set to include sub-areas
 - **Shared Queries** sub-folders for bug and issue tracking, and the delivery
   group given contribute/delete/manage-permissions on the folder
-- A full set of **blocking branch policies** on `main` and `release/*` — minimum
+- A full set of **blocking branch policies** on `main` and `release/*`: minimum
   reviewers, linked work items, comment resolution, auto-included reviewers, and
   a locked-down merge strategy (rebase-and-fast-forward on `main`, squash on
   `release/*`)
 
-Every one of those is a different settings page. Done manually it is roughly 15
+Every one of those is a different settings page. By hand it takes about 15
 minutes of careful clicking, and the failure mode is quiet: you forget to tick
 "include sub-areas", or you set the merge strategy on `main` but not on
-`release/*`, and nobody notices until months later when a branch policy behaves
-unexpectedly.
+`release/*`, and nobody notices until months later when a branch policy does
+something you didn't expect.
 
 After doing this by hand one too many times, I decided to encode the runbook
 once and never click through it again.
 
 ## The approach: one script, one pipeline
 
-> A sanitised, runnable copy of both files — with every organisation-, customer-,
-> and team-specific value replaced by a described placeholder — is on GitHub:
+> A sanitised, runnable copy of both files is on GitHub, with each organisation-,
+> customer- and team-specific value replaced by a described placeholder:
 > [LewisHyett/BCExamples / ADO-Project-Creation](https://github.com/LewisHyett/BCExamples/tree/main/ADO-Project-Creation).
 
 The solution has two files:
@@ -71,15 +71,15 @@ repo/
 
 `New-Project.ps1` is a single PowerShell script that walks the runbook in order,
 calling the Azure DevOps REST API for each step. It takes an org URL, a PAT, a
-project name, and an optional description. Everything else — process name, group
-paths, default branch — is a parameter with a sensible default, so the common
+project name, and an optional description. Everything else (process name, group
+paths, default branch) is a parameter with a sensible default, so the common
 case needs no extra input.
 
 It runs in two modes and detects which one it is in:
 
-- **Locally** — prints the plan and asks for confirmation before touching
+- **Locally**: prints the plan and asks for confirmation before touching
   anything. Good for testing and one-offs.
-- **Inside a pipeline** — detected via the `TF_BUILD` environment variable. No
+- **Inside a pipeline**: detected via the `TF_BUILD` environment variable. No
   prompt, and log output switches to Azure DevOps logging commands
   (`##[section]`, `##vso[task.logissue]`) so the run page gets collapsible
   sections and surfaced warnings.
@@ -90,7 +90,7 @@ readable message instead of a raw HTTP exception.
 
 ### The pipeline
 
-`azure-pipelines.yml` is deliberately minimal:
+`azure-pipelines.yml` is short:
 
 ```yaml
 trigger: none    # never runs on commits
@@ -119,7 +119,7 @@ The single job checks out the repo and runs the script with `pwsh: false`
 variable group and is passed to the script through an **environment variable**,
 not a command-line argument, so it never lands in the build logs.
 
-## What each step actually does
+## The steps
 
 The script follows the runbook step for step:
 
@@ -163,7 +163,7 @@ here-string literal rather than convert an object.
 
 **Project-level branch policies use a null repository ID.** Setting
 `scope.repositoryId = $null` makes a policy apply to every repo in the project,
-including ones created later — which is what you want for a template.
+including ones created later, which is what you want for a template.
 
 **Idempotency.** The script checks for an existing project and continues with
 configuration if it finds one. Area and query-folder creation catch the
@@ -184,8 +184,8 @@ The practical difference:
 - **Auditability:** the runbook is now code in a repo with history, not tribal
   knowledge
 
-The PAT still needs a fairly broad scope set (Project & Team, Code, Graph,
-Identity, Member Entitlement Management, Security — all manage/write level),
+The PAT still needs a broad scope set (Project & Team, Code, Graph, Identity,
+Member Entitlement Management, Security, all at manage/write level),
 which is the main thing to keep an eye on. It lives in a variable group with
 restricted access and the pipeline is manual-trigger only, with a permissions
 group controlling who can run it.
@@ -197,10 +197,8 @@ group controlling who can run it.
 - Emit the summary as a proper work item or wiki page in the new project so the
   configuration record lives with the project itself
 
-But even as it stands, the tedious thing is gone. That was the whole point.
-
 ---
 
-**Sample code:** [LewisHyett/BCExamples / ADO-Project-Creation](https://github.com/LewisHyett/BCExamples/tree/main/ADO-Project-Creation)
-— the pipeline definition and the full PowerShell script, sanitised, with a
+**Sample code:** [LewisHyett/BCExamples / ADO-Project-Creation](https://github.com/LewisHyett/BCExamples/tree/main/ADO-Project-Creation):
+the pipeline definition and the full PowerShell script, sanitised, with a
 README explaining every placeholder and the required PAT scopes.

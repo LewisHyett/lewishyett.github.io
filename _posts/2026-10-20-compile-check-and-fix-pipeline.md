@@ -16,23 +16,21 @@ tags: [business-central, azure-devops, pipelines, github-copilot, al, upgrades, 
 
 If you look after a lot of Business Central customers, you probably know the
 feeling: a major release is coming, and somewhere in all those repos there's an
-extension that uses a table Microsoft is about to remove. You just don't know
-which one yet.
+extension that uses a table Microsoft is about to remove. You don't know which
+one yet.
 
 I got tired of finding out on upgrade day, so I built two Azure DevOps
 pipelines:
 
 1. **The compile check** clones every AL app in every customer project,
    compiles the lot against the BC version you pick (`Current`, `NextMinor` or
-   `NextMajor`) and hands you an interactive HTML report showing exactly what
+   `NextMajor`) and hands you an interactive HTML report showing what
    breaks. No Docker, no BC container. It runs by itself once a month.
 2. **The fix pipeline** takes what the check found and has a go at fixing it, on
    a new branch in each repo. Simple fixes are scripted, and the rest goes to
-   **GitHub Copilot CLI**. Every change gets recompiled, and it's only kept if
-   it actually helped. It pushes branches but never opens a pull request:
+   **GitHub Copilot CLI**. The pipeline recompiles each change and keeps it
+   if it helped. It pushes branches but never opens a pull request:
    a person always reviews the change first.
-
-Here's the end result before we get into how it works:
 
 ![The compile check report, Readiness summary tab](/assets/images/BcCompileCheck/report-readiness-summary.png){: width="1136" height="885" loading="lazy"}
 
@@ -47,10 +45,10 @@ Checking by hand means, for every repo: clone it, work out its dependencies
 (some in other repos in the same project, some our own IP apps on a NuGet feed,
 some third-party), get symbols for the next version, compile, read the errors
 and write them down somewhere. Then do it again for the next repo, and the next
-customer. Realistically, that only happens when an upgrade is already close.
+customer. In practice, that happens when an upgrade is already close.
 
 So I wanted a list I could look at months ahead, showing which customers are
-fine, which need work, and what exactly the work is.
+fine, which need work, and what the work is.
 
 ## Part 1: the compile check
 
@@ -75,7 +73,7 @@ if (-not (Test-Path $compilerFolder)) {
 ```
 
 Each app is then compiled with `Compile-AppWithBcCompilerFolder` and
-`-generateErrorLog`. That JSON error log is the bit I really wanted: every
+`-generateErrorLog`. I wanted that JSON error log most: every
 diagnostic comes with a rule ID, severity, file and line, and each one becomes a
 row in the report. I also work out which AL object each diagnostic sits in (the
 last `<type> <id> <name>` declaration at or above that line), so the report can
@@ -108,7 +106,7 @@ where most of the time went:
   `DEPENDENCY` error naming the real cause, instead of hundreds of confusing
   "missing object" errors.
 
-It also quietly skips things that would only add noise: disabled or empty repos,
+It also skips things that would add noise: disabled or empty repos,
 data fix repos (by name), apps with `"target": "OnPrem"` (the check compiles
 against the online sandbox) and `app.json` files that aren't BC apps at all.
 
@@ -246,27 +244,27 @@ flowchart TB
 
 In plain words:
 
-1. **Baseline.** Compile the app as it is, against exactly the symbols the check
+1. **Baseline.** Compile the app as it is, against the same symbols the check
    used.
-2. **Mechanical fixes.** Anything with a safe scripted fix is handled with no AI
-   at all. Right now that's AL0702, where `app.json` lists Base Application as
+2. **Mechanical fixes.** A script handles anything with a safe scripted fix, with
+   no AI. Right now that's AL0702, where `app.json` lists Base Application as
    a dependency *and* brings it in through the `application` property. The
    script removes the extra entry and refuses to save if the result isn't valid
    JSON.
 3. **Copilot rounds.** GitHub Copilot CLI gets the remaining issues, the symbols
-   and four MCP servers, and then the app is recompiled. Whatever's left, plus
+   and four MCP servers, and then the pipeline recompiles the app. Whatever's left, plus
    anything new it caused, goes into the next round, up to a set number of
    rounds (two by default).
 4. **Keep or put back.** The changes stay only if the selected issues went down,
    nothing new appeared and the diff is 400 changed lines or fewer. Otherwise
-   the app goes back exactly as it was.
+   the pipeline puts the app back as it was.
 5. **Version and commit.** The app's version becomes the BC major it was
    compiled against, with the middle parts unchanged and today's date at the
    end (`21.2.0.20221216` becomes `29.2.0.20261013`). It's rebuilt, and one
    commit per app goes onto a `bcfix/<target>-v<major>-<build id>` branch with
    the compiled `.app` included.
-6. **Push.** Each branch with commits is pushed. No pull request is created;
-   that's your call.
+6. **Push.** The pipeline pushes each branch with commits. It opens no pull
+   request; that's your call.
 
 When you queue it, you choose what to fix: `Errors`, `Errors+Obsolete` (errors
 plus the AL0432/AL0433/AL0520 obsolete warnings), or a list of specific codes
@@ -276,8 +274,7 @@ such as `AL0432,AL0185`.
 
 ### "No new issues" is stricter than it sounds
 
-The obvious rule is "are there fewer errors than before?". Sadly that's not
-enough. An agent can fix one obsolete call by swapping it for a *different*
+The obvious rule is "are there fewer errors than before?", and it falls short. An agent can fix one obsolete call by swapping it for a *different*
 obsolete call, and the total stays the same or even goes down. So a change must
 not add to any error **or** to any of the issues being fixed, and it's counted
 per issue rather than as a set. A second copy of an issue that was already
@@ -299,7 +296,7 @@ near the top of a file, every line number below it shifts.
 
 ### The best round wins, not the last one
 
-More rounds don't always mean better. Round one might fix eight of ten issues
+Extra rounds can undo earlier progress. Round one might fix eight of ten issues
 cleanly, and round two, chasing the last two, might break something else. So
 after every step the app folder is saved as a git tree (`git add -A`, then
 `git write-tree`) whenever it passes the keep rules and is the best so far. If
@@ -309,7 +306,7 @@ later ones were dropped.
 
 ### Keeping Copilot on a short lead
 
-Copilot CLI runs non-interactively, with a fairly strict set of switches:
+Copilot CLI runs non-interactively, with a strict set of switches:
 
 ```powershell
 $copilotArgs = @(
@@ -380,7 +377,7 @@ Foundation and the app's other Microsoft dependencies in `.alpackages`, it has
 no way to look up something like *No. Series*, so they're copied in before each
 app.
 
-### Commit messages a reviewer can actually use
+### Commit messages a reviewer can use
 
 Each commit message comes in two parts. The pipeline writes the facts: which
 codes were fixed, how many out of how many, the version change, which `.app` is
@@ -418,8 +415,8 @@ side by side what changed.
 
 The run also goes orange (*partially succeeded*) rather than green when
 something needs a look: a push failed, a repo was skipped, Copilot itself
-failed, or no app with issues got a fix committed. A green tick on a run that
-didn't actually fix anything would be far too easy to miss.
+failed, or no app with issues got a fix committed. You'd miss a green tick on a run that
+fixed nothing.
 
 ## What's next
 
@@ -427,9 +424,9 @@ didn't actually fix anything would be far too easy to miss.
   thing to spend AI credits on, and one less thing to review closely. The fixers
   are a simple table of code to script block, and each one still has to pass
   the same recompile check.
-- **Compiling isn't the same as working.** The fix pipeline proves the app
-  compiles and that nothing new broke at compile time. It doesn't run tests or
-  check behaviour, and that's exactly why it stops at a branch and leaves the
+- **Proving behaviour.** The fix pipeline proves the app compiles and that
+  nothing new broke at compile time. It doesn't run tests or check behaviour,
+  which is why it stops at a branch and leaves the
   pull request to a person.
 - **Service connections instead of PATs.** Both pipelines use PATs stored as
   secret variables, and PATs expire. A workload identity would save me one more

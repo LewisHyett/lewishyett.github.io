@@ -44,7 +44,7 @@ three were live.
 
 I doubt anyone set this deliberately. It looks like someone enabled change
 logging, selected "all tables" in a hurry, or copied setup data between
-environments without reviewing it. Either way it sat there quietly doing damage.
+environments without reviewing it.
 
 ## Why this is a problem
 
@@ -53,7 +53,7 @@ Category is reference data that rarely changes. Job Queue Entry and Job Queue Lo
 Entry are operational plumbing. Knowing that a job's "Last Ready State" or status
 field changed at 02:14 tells you nothing you would ever investigate.
 
-The volume is the real issue. Every time a Job Queue runs, Business Central
+The damage comes from volume. Every time a Job Queue runs, Business Central
 updates the Job Queue Entry row (status, last run time, error text) and inserts a
 Job Queue Log Entry row. With change logging on, each of those writes produces
 Change Log Entry records. On a tenant with a handful of frequent recurring jobs,
@@ -68,7 +68,7 @@ table had grown into the millions and was never being cleared.
 
 ## The fix, part 1: truncate the existing entries
 
-The existing rows for those three tables are pure noise, so the fastest way to
+The existing rows for those three tables are noise, so the fastest way to
 deal with them is a bulk delete gated behind an upgrade tag so it runs once.
 
 ```al
@@ -109,9 +109,9 @@ filters Change Log Entry down to the three offending table IDs and calls
 `Truncate`, then records the tag so the next upgrade skips it.
 
 `Truncate` does a set-based bulk delete rather than walking the table row by row,
-so it clears millions of entries in seconds where `DeleteAll` would run for
-countless hours attempting to handle 100m records. It is allowed here because the Change Log Entry table has no delete
-event subscribers and none of the other characteristics that rule it out.
+so it clears millions of entries in seconds where `DeleteAll` would take hours
+on a table of 100 million rows. It is allowed here because the Change Log Entry
+table has no delete event subscribers and none of the other characteristics that rule it out.
 
 ## A closer look at Record.Truncate
 
@@ -121,12 +121,11 @@ It deletes, in one efficient set-based operation, every record that falls within
 the record variable's current filters. With no filters applied it empties the
 table.
 
-Two things are worth understanding before you reach for it:
+Before you reach for it, check two things:
 
-- **Concurrency.** `Truncate` actually allows *less* concurrency than `DeleteAll`,
-  not more: the whole table is locked until the transaction commits. It is the
-  right tool for a one-time upgrade or a quiet-window cleanup, not for something
-  that runs against a live, busy table.
+- **Concurrency.** `Truncate` allows *less* concurrency than `DeleteAll`: it
+  locks the whole table until the transaction commits. Use it for a one-time
+  upgrade or a quiet-window cleanup, and keep it away from a live, busy table.
 - **The parameter.** The optional boolean is `ResetAutoIncrement`, and it
   defaults to `true`. It controls whether an AutoIncrement column restarts from
   its initial value; tables without one ignore it. It is *not* a "run triggers"
@@ -145,8 +144,7 @@ should use `DeleteAll` instead, when any of these apply:
 Capture the return value (`Ok := Rec.Truncate(...)`) if you want to handle the
 unsupported case yourself; omit it and an unsupported call raises a runtime
 error. And because it deletes everything matching the current filters, set those
-filters deliberately before you call it — it is most efficient when the majority
-of the table matches anyway.
+filters before you call it. It runs fastest when most of the table matches.
 
 ## The fix, part 2: Job Queue Log Entry cannot be truncated
 
@@ -229,10 +227,10 @@ codeunit 89003 "Delete Job Queue Log Ent."
 }
 ```
 
-The design choices matter here:
+Notes on the design:
 
 - `Delete(true)` runs the delete trigger and the base application subscribers per
-  record, which is exactly what you want for this table.
+  record, which this table needs.
 - Deleting in batches of 10,000 with a `Commit()` between them keeps each
   transaction short and the lock footprint small, so the job does not fight with
   daytime activity if it overruns.
@@ -262,7 +260,7 @@ since that table has no delete triggers or subscribers.
 ## Recommendations
 
 **Review Change Log Setup regularly.** Only log tables where the audit trail has
-genuine business value: master data, posting setup, permissions, sensitive
+business value: master data, posting setup, permissions, sensitive
 document fields. Job Queue tables almost never qualify, and neither do most
 Integration or logging tables.
 
@@ -276,15 +274,12 @@ table has no delete trigger logic and no delete subscribers and you want the
 whole filtered set gone quickly. Use batched `Delete(true)` with periodic commits
 when triggers or subscribers must run, or when you need each run to stay bounded.
 
-<!-- PERSONAL EXPERIENCE: Same misconfigured Change Log Setup (Job Queue Category 471, Job Queue Entry 472, Job Queue Log Entry 474 all set to All Fields on insert/modify/delete) found independently across three separate BC customer tenants in one week; Change Log Entry tables had grown into the millions because built-in retention policy runs were timing out. -->
-<!-- UNIQUE INSIGHT: The practical decision rule for cleanup on BC log tables is driven by delete-trigger/subscriber presence: Change Log Entry has none so Truncate is valid, Job Queue Log Entry has base-app delete subscribers so only batched Delete(true) is valid. -->
-
 If you look after more than one Business Central environment, it is worth
 spending ten minutes in each one checking the Change Log Setup this week. In my
 experience the same mistakes travel between tenants.
 
 ---
 
-**Sample code:** [LewisHyett/BCExamples / Maintenance](https://github.com/LewisHyett/BCExamples/tree/main/Maintenance)
-— both codeunits in full: `TruncateChangeLogEntries` for the one-time clear-out,
+**Sample code:** [LewisHyett/BCExamples / Maintenance](https://github.com/LewisHyett/BCExamples/tree/main/Maintenance):
+both codeunits in full, `TruncateChangeLogEntries` for the one-time clear-out,
 and `DeleteJobQueueLogEntries` for the recurring batched job.
